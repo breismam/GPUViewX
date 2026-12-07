@@ -43,6 +43,10 @@ python -m PyInstaller --onefile --noconsole gpu.pyw
 
 El ejecutable queda en `dist/gpu.exe`. El archivo `gpu.spec` incluido permite repetir la compilación con `python -m PyInstaller gpu.spec`.
 
+## Inicio automático con Windows
+
+Tras compilar (o al copiar `gpu.exe` junto a los scripts), ejecuta `instalar_inicio.bat`: registra el programa en `HKCU\...\Run` y se abre en cada inicio de sesión, sin permisos de administrador. `desinstalar_inicio.bat` lo quita. Atajo: `compilar.bat` instala dependencias y genera `dist/gpu.exe`.
+
 ## Archivos
 
 | Archivo | Descripción |
@@ -50,6 +54,8 @@ El ejecutable queda en `dist/gpu.exe`. El archivo `gpu.spec` incluido permite re
 | `gpu.pyw` | Código fuente de la aplicación |
 | `gpu.spec` | Configuración de PyInstaller |
 | `requirements.txt` | Dependencias de Python |
+| `compilar.bat` | Genera `dist/gpu.exe` |
+| `instalar_inicio.bat` / `desinstalar_inicio.bat` | Activan o quitan el inicio con Windows |
 | `docs/` | Capturas del programa |
 
 ## Autor
