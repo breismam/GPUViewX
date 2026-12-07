@@ -16,6 +16,7 @@ Monitor de recursos para Windows 10/11 que se incrusta en la barra de tareas. Mu
 - Menú contextual propio y menú en la bandeja para mostrar u ocultar cada sección.
 - Instancia única: al abrir una copia nueva se reemplaza la anterior.
 - Posición y opciones guardadas automáticamente.
+- La primera vez pregunta si debe **iniciar con Windows**; se puede cambiar después con la opción *Iniciar con Windows* del menú.
 
 ## Requisitos
 
@@ -33,9 +34,9 @@ Ejecuta `GPUViewX-Setup-<versión>.exe` (se genera con `scripts\build.bat`, o se
 ### Opción B: ejecutable portable
 
 1. Ejecuta `scripts\build.bat`. Genera `dist\GPUViewX.exe`.
-2. Para que inicie con Windows, ejecuta `scripts\install_startup.bat`. Para quitarlo, `scripts\uninstall_startup.bat`.
+2. Ábrelo: la primera vez pregunta si quieres que inicie con Windows. Puedes cambiarlo en cualquier momento desde el menú (clic derecho) con *Iniciar con Windows*.
 
-Si mueves el `.exe` de carpeta, vuelve a ejecutar `install_startup.bat`.
+Si mueves el `.exe` de carpeta, la ruta de inicio se actualiza sola la siguiente vez que lo abras. Los scripts `scripts\install_startup.bat` y `uninstall_startup.bat` hacen lo mismo sin abrir el programa.
 
 ### Opción C: desde el código fuente
 

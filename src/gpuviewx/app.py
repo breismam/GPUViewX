@@ -769,6 +769,50 @@ def draw_bar_on_canvas(canvas, x0, y0, x1, y1, pct, color,
                                  tags=("bar_fill",))
 
 # ══════════════════════════════════════════════════════════
+#  INICIO AUTOMÁTICO CON WINDOWS (HKCU\\...\\Run, sin permisos de administrador)
+# ══════════════════════════════════════════════════════════
+_RUN_KEY  = r"Software\Microsoft\Windows\CurrentVersion\Run"
+_RUN_NAME = "GPUViewX"
+
+def _autostart_command():
+    """Comando que Windows ejecutará al iniciar sesión."""
+    if _FROZEN:
+        return f'"{sys.executable}"'
+    py = sys.executable
+    pyw = os.path.join(os.path.dirname(py), "pythonw.exe")
+    if os.path.exists(pyw):
+        py = pyw
+    return f'"{py}" "{os.path.abspath(sys.argv[0])}"'
+
+def autostart_enabled():
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY) as k:
+            winreg.QueryValueEx(k, _RUN_NAME)
+        return True
+    except Exception:
+        return False
+
+def set_autostart(on):
+    """Activa o desactiva el inicio con Windows. Devuelve True si quedó aplicado."""
+    try:
+        import winreg
+        if on:
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, _RUN_KEY) as k:
+                winreg.SetValueEx(k, _RUN_NAME, 0, winreg.REG_SZ, _autostart_command())
+        else:
+            try:
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+                    winreg.DeleteValue(k, _RUN_NAME)
+            except FileNotFoundError:
+                pass
+        logging.info("Inicio con Windows -> %s", on)
+        return True
+    except Exception:
+        logging.exception("No se pudo cambiar el inicio con Windows")
+        return False
+
+# ══════════════════════════════════════════════════════════
 #  MONITOR BAR
 # ══════════════════════════════════════════════════════════
 PDH_FMT_DOUBLE = 0x00000200
@@ -1309,6 +1353,8 @@ class StyledMenu:
                          bar.embed_taskbar, bar.toggle_embed)
         self._switch_row("No tapar la barra", "cuando va flotante",
                          bar.snap_workarea, bar.toggle_snap)
+        self._switch_row("Iniciar con Windows", "al iniciar sesión",
+                         autostart_enabled(), bar.toggle_autostart)
         self._separator()
 
         foot = tk.Frame(self.card, bg=m["bg"])
@@ -1549,6 +1595,7 @@ class MonitorBar:
         self._float_bar_h  = None            # alto del modo flotante (para guardarlo en el JSON)
         self._emb_max_h    = 44              # alto maximo cuando va incrustado
         self.theme_mode    = cfg.get("theme", "auto")      # auto | light | dark
+        self.autostart_asked = bool(cfg.get("autostart_asked", False))
         if self.theme_mode not in ("auto", "light", "dark"):
             self.theme_mode = "auto"
         self._theme_name   = self._effective_theme()
@@ -1685,7 +1732,8 @@ class MonitorBar:
         self._schedule_theme()
         if self.embed_taskbar:
             self._start_embedded()
-        logging.info("MonitorBar v21 init completo")
+        self.root.after(2500, self._init_autostart)
+        logging.info("MonitorBar init completo")
 
     # ── Topmost periódico ─────────────────────────────────
 
@@ -1745,6 +1793,41 @@ class MonitorBar:
             self._persist()
         except Exception:
             logging.exception("toggle_snap falló")
+
+    def toggle_autostart(self):
+        """Activa/desactiva el inicio con Windows."""
+        try:
+            set_autostart(not autostart_enabled())
+            self.autostart_asked = True
+            self._persist()
+        except Exception:
+            logging.exception("toggle_autostart falló")
+
+    def _init_autostart(self):
+        """Primera ejecución: pregunta si debe iniciar con Windows. Si ya está
+        activado, solo actualiza la ruta (por si se movió el programa)."""
+        try:
+            if autostart_enabled():
+                set_autostart(True)
+                if not self.autostart_asked:
+                    self.autostart_asked = True
+                    self._persist()
+                return
+            if self.autostart_asked:
+                return
+            # YESNO | ICONQUESTION | SETFOREGROUND | TOPMOST
+            r = ctypes.windll.user32.MessageBoxW(
+                0,
+                "¿Quieres que GPUViewX se inicie automáticamente cada vez que "
+                "inicies sesión en Windows?\n\n"
+                "Puedes cambiarlo después desde el menú (clic derecho).",
+                "GPUViewX", 0x4 | 0x20 | 0x10000 | 0x40000)
+            self.autostart_asked = True
+            if r == 6:                                   # IDYES
+                set_autostart(True)
+            self._persist()
+        except Exception:
+            logging.exception("_init_autostart falló")
 
     # ── Incrustar en la barra de tareas (EXPERIMENTAL) ────
 
@@ -2570,6 +2653,13 @@ class MonitorBar:
                 onvalue=True, offvalue=False,
                 command=self.toggle_snap,
             )
+            self._menu_auto_var = tk.BooleanVar(master=self.root, value=autostart_enabled())
+            menu.add_checkbutton(
+                label="Iniciar con Windows",
+                variable=self._menu_auto_var,
+                onvalue=True, offvalue=False,
+                command=self.toggle_autostart,
+            )
 
             menu.add_separator()
             menu.add_command(label="Mostrar / Ocultar", command=self.toggle_visibility)
@@ -2692,6 +2782,7 @@ class MonitorBar:
             "snap_workarea":   self.snap_workarea,
             "embed_taskbar":   self.embed_taskbar,
             "theme":           self.theme_mode,
+            "autostart_asked": self.autostart_asked,
             "cfg_version":     2,
         })
 
@@ -2751,6 +2842,9 @@ def start_tray(monitor):
         def on_snap(ico, item):
             monitor.root.after(0, monitor.toggle_snap)
 
+        def on_autostart(ico, item):
+            monitor.root.after(0, monitor.toggle_autostart)
+
         def on_theme(modo):
             def _inner(ico, item):
                 monitor.root.after(0, lambda: monitor.set_theme_mode(modo))
@@ -2794,6 +2888,8 @@ def start_tray(monitor):
                 checked=lambda item: monitor.snap_workarea),
             pystray.MenuItem("Incrustar en la barra de tareas (reinicia)", on_embed,
                 checked=lambda item: monitor.embed_taskbar),
+            pystray.MenuItem("Iniciar con Windows", on_autostart,
+                checked=lambda item: autostart_enabled()),
             pystray.MenuItem("Tema", pystray.Menu(
                 pystray.MenuItem("Automático (Windows)", on_theme("auto"), radio=True,
                     checked=lambda item: monitor.theme_mode == "auto"),
