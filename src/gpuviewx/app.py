@@ -1,26 +1,55 @@
+"""GPUViewX: monitor de recursos (GPU, VRAM, CPU, RAM, disco, red y temperaturas)
+integrado en la barra de tareas de Windows."""
 
 # ══════════════════════════════════════════════════════════
 #  RUTAS BASE
 # ══════════════════════════════════════════════════════════
-import sys, os
+import sys, os, shutil
 
-if getattr(sys, "frozen", False):
+try:
+    from gpuviewx import __version__
+except Exception:                      # ejecución suelta del archivo
+    __version__ = "21.0.0"
+
+_FROZEN = getattr(sys, "frozen", False)
+
+if _FROZEN:
     BASE_DIR = os.path.dirname(sys.executable)
+    # Instalado (p. ej. en Archivos de programa) no se puede escribir junto al .exe:
+    # configuración y registro van a %APPDATA%\GPUViewX.
+    DATA_DIR = os.path.join(os.environ.get("APPDATA") or BASE_DIR, "GPUViewX")
 else:
     BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+    DATA_DIR = BASE_DIR
 
-LOG_FILE    = os.path.join(BASE_DIR, "gpu_bar.log")
-CONFIG_FILE = os.path.join(BASE_DIR, "gpu_bar_config.json")
+try:
+    os.makedirs(DATA_DIR, exist_ok=True)
+except OSError:
+    DATA_DIR = BASE_DIR
+
+LOG_FILE    = os.path.join(DATA_DIR, "gpu_bar.log")
+CONFIG_FILE = os.path.join(DATA_DIR, "gpu_bar_config.json")
+
+# Migración única: configuración que antes vivía junto al .exe
+if _FROZEN and DATA_DIR != BASE_DIR and not os.path.exists(CONFIG_FILE):
+    _old_cfg = os.path.join(BASE_DIR, "gpu_bar_config.json")
+    if os.path.exists(_old_cfg):
+        try:
+            shutil.copy2(_old_cfg, CONFIG_FILE)
+        except OSError:
+            pass
 
 # ══════════════════════════════════════════════════════════
-#  LOGGING
+#  LOGGING (rotativo: 1 MB x 3 archivos; GPUVIEWX_DEBUG=1 activa el nivel DEBUG)
 # ══════════════════════════════════════════════════════════
 import logging
+from logging.handlers import RotatingFileHandler
 
+logging.raiseExceptions = False        # un fallo al rotar no debe tumbar el programa
 logging.basicConfig(
-    filename=LOG_FILE,
-    level=logging.DEBUG,
+    level=logging.DEBUG if os.environ.get("GPUVIEWX_DEBUG") else logging.INFO,
     format="%(asctime)s [pid %(process)d] %(levelname)s %(name)s: %(message)s",
+    handlers=[RotatingFileHandler(LOG_FILE, maxBytes=1_000_000, backupCount=2, encoding="utf-8")],
 )
 
 class _ToLog:
@@ -40,7 +69,7 @@ sys.stderr = _ToLog(logging.getLogger("STDERR"), logging.ERROR)
 def _log_uncaught(et, ev, tb):
     logging.error("Excepción no capturada", exc_info=(et, ev, tb))
 sys.excepthook = _log_uncaught
-logging.info("=== gpu_bar v21 (barras, clic no cambia modo) iniciando | BASE_DIR=%s ===", BASE_DIR)
+logging.info("=== GPUViewX %s iniciando | BASE_DIR=%s | DATA_DIR=%s ===", __version__, BASE_DIR, DATA_DIR)
 
 # ══════════════════════════════════════════════════════════
 #  PARCHE ANTI-VENTANAS-NEGRAS
@@ -1390,8 +1419,8 @@ class StyledMenu:
                                                 fg="#ffffff" if peligro else m["text"]))
         b.bind("<Leave>", lambda e: b.configure(bg=m["chip_off"], fg=fg_normal))
 
-APP_TITLE     = "Monitor del sistema"
-APP_VERSION   = "21"
+APP_TITLE     = "GPUViewX"
+APP_VERSION   = __version__
 APP_DEVELOPER = "Breismam Alfonso Rueda Díaz"
 APP_HELPER    = "Claude (Anthropic)"
 APP_COMPANY   = "XiuaElectronics S.A.S."
@@ -2831,9 +2860,10 @@ def _es_otra_copia(p, propios):
     except Exception:
         return False
     # Script: solo interpretes de Python (para no tocar un editor que tenga gpu.pyw abierto)
-    if "gpu.pyw" in cmd and nombre in ("python.exe", "pythonw.exe", "py.exe", "pyw.exe"):
+    if ("run_gpuviewx" in cmd or "gpu.pyw" in cmd) and nombre in ("python.exe", "pythonw.exe", "py.exe", "pyw.exe"):
         return True
-    return nombre == "gpu.exe" and "gpuview" in exe
+    # Ejecutable: GPUViewX.exe, o el antiguo gpu.exe dentro de una carpeta GPUView*
+    return nombre == "gpuviewx.exe" or (nombre == "gpu.exe" and "gpuview" in exe)
 
 def _cerrar_otras_copias():
     """

@@ -1,11 +1,17 @@
-# Registros y configuración local (se generan al ejecutar)
-gpu_bar.log
-gpu_bar_config.json
-gpu_bar_config.json.bak
+# Datos locales (se generan al ejecutar)
+gpu_bar.log*
+gpu_bar_config.json*
 
-# Salidas de compilación
+# Compilación
 build/
 dist/
+installer/Output/
+*.spec
 __pycache__/
 *.pyc
-gpu_original_backup.pyw
+*.egg-info/
+.venv/
+venv/
+
+# Copias de seguridad personales
+*backup*.pyw

@@ -1,62 +1,89 @@
 # GPUViewX
 
-Monitor de recursos integrado en la barra de tareas de Windows 11. Muestra en tiempo real el uso de **GPU, VRAM, CPU, RAM y disco**, además de las **temperaturas de GPU y CPU**, como arcos o barras compactas que se incrustan junto a la barra de tareas. Escrito en Python (tkinter) y controlado desde el icono de la bandeja del sistema.
+Monitor de recursos para Windows 10/11 que se incrusta en la barra de tareas. Muestra en tiempo real el uso de **GPU, VRAM, CPU, RAM y disco**, la **red** (opcional) y las **temperaturas de GPU y CPU**, como arcos o barras compactas. Se controla desde el icono de la bandeja del sistema.
 
-![Barra en la barra de tareas](docs/barra.png)
+![GPUViewX en la barra de tareas](docs/barra.png)
 
 *Captura real: GPU, VRAM, CPU, RAM, disco y temperaturas de GPU y CPU en modo arco.*
 
 ## Características
 
-- Métricas: GPU, VRAM, CPU, RAM, Disco, Red (opcional) y temperaturas de GPU y CPU.
-- Dos estilos por métrica: **arco** o **barra**.
-- Orientación **horizontal** o **vertical**.
+- Métricas: GPU, VRAM, CPU, RAM, disco, red (opcional) y temperatura de GPU y CPU.
+- Dos estilos por métrica: **arco** o **barra**; orientación **horizontal** o **vertical**.
 - Se **incrusta en la barra de tareas** o flota sobre el escritorio, con opción de no tapar el área de trabajo.
 - Tema **automático** (sigue a Windows), **claro** u **oscuro**.
 - Las temperaturas cambian de color según el calor (verde, amarillo, naranja y rojo desde 85 °C).
-- Menú contextual con estilo propio y menú en el icono de bandeja para mostrar u ocultar cada sección.
-- Instancia única, posición y opciones guardadas en `gpu_bar_config.json`, y registro en `gpu_bar.log`.
+- Menú contextual propio y menú en la bandeja para mostrar u ocultar cada sección.
+- Instancia única: al abrir una copia nueva se reemplaza la anterior.
+- Posición y opciones guardadas automáticamente.
 
 ## Requisitos
 
-- Windows 10/11
-- Python 3.10 o superior
-- GPU NVIDIA para GPU, VRAM y temperatura de GPU (se lee con GPUtil)
+- Windows 10 u 11.
+- GPU NVIDIA para GPU, VRAM y temperatura de GPU (se lee con GPUtil).
 - Opcional: [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) con el servidor web remoto activo (puerto 8085) para la temperatura real de la CPU. Sin él se usa la zona térmica ACPI.
+- Para ejecutar desde el código: Python 3.10 o superior.
 
-## Instalación y uso
+## Instalación
+
+### Opción A: instalador
+
+Ejecuta `GPUViewX-Setup-<versión>.exe` (se genera con `scripts\build.bat`, o se descarga de Releases cuando esté publicado). No necesita permisos de administrador y ofrece iniciar el programa con Windows. Se desinstala desde *Configuración > Aplicaciones*.
+
+### Opción B: ejecutable portable
+
+1. Ejecuta `scripts\build.bat`. Genera `dist\GPUViewX.exe`.
+2. Para que inicie con Windows, ejecuta `scripts\install_startup.bat`. Para quitarlo, `scripts\uninstall_startup.bat`.
+
+Si mueves el `.exe` de carpeta, vuelve a ejecutar `install_startup.bat`.
+
+### Opción C: desde el código fuente
 
 ```bash
 git clone https://github.com/breismam/GPUViewX.git
 cd GPUViewX
 pip install -r requirements.txt
-pythonw gpu.pyw
+pythonw run_gpuviewx.pyw
 ```
 
-Se controla desde el icono de la bandeja del sistema (clic derecho).
+## Uso
 
-## Compilar a .exe
+Clic derecho sobre la barra o sobre el icono de la bandeja para elegir secciones, estilo (arco o barra), orientación, transparencia, tema y si se incrusta en la barra de tareas.
 
-```bash
-python -m PyInstaller --onefile --noconsole gpu.pyw
-```
+## Datos del programa
 
-El ejecutable queda en `dist/gpu.exe`. El archivo `gpu.spec` incluido permite repetir la compilación con `python -m PyInstaller gpu.spec`.
-
-## Inicio automático con Windows
-
-Tras compilar (o al copiar `gpu.exe` junto a los scripts), ejecuta `instalar_inicio.bat`: registra el programa en `HKCU\...\Run` y se abre en cada inicio de sesión, sin permisos de administrador. `desinstalar_inicio.bat` lo quita. Atajo: `compilar.bat` instala dependencias y genera `dist/gpu.exe`.
-
-## Archivos
-
-| Archivo | Descripción |
+| Ejecución | Configuración y registro |
 |---|---|
-| `gpu.pyw` | Código fuente de la aplicación |
-| `gpu.spec` | Configuración de PyInstaller |
-| `requirements.txt` | Dependencias de Python |
-| `compilar.bat` | Genera `dist/gpu.exe` |
-| `instalar_inicio.bat` / `desinstalar_inicio.bat` | Activan o quitan el inicio con Windows |
-| `docs/` | Capturas del programa |
+| `GPUViewX.exe` | `%APPDATA%\GPUViewX\` |
+| Código fuente | Carpeta del proyecto |
+
+- `gpu_bar_config.json`: opciones y posición.
+- `gpu_bar.log`: registro rotativo (1 MB x 3). Para más detalle, define la variable de entorno `GPUVIEWX_DEBUG=1`.
+
+## Compilar
+
+`scripts\build.bat` instala las dependencias, genera `dist\GPUViewX.exe` con PyInstaller y, si Inno Setup 6 está instalado, también el instalador en `installer\Output\`. El workflow `.github/workflows/build.yml` hace lo mismo en GitHub Actions al subir una etiqueta `v*`.
+
+## Estructura
+
+```
+GPUViewX/
+├── src/gpuviewx/        Código del programa (app.py) y versión
+├── run_gpuviewx.pyw     Lanzador y punto de entrada de PyInstaller
+├── scripts/             build, inicio automático
+├── installer/           Script de Inno Setup
+├── docs/                Capturas
+├── .github/workflows/   Compilación automática
+├── requirements*.txt    Dependencias
+├── pyproject.toml
+└── CHANGELOG.md
+```
+
+## Solución de problemas
+
+- **No aparecen GPU ni VRAM:** requiere GPU NVIDIA con controlador instalado.
+- **Temperatura de CPU aproximada:** abre LibreHardwareMonitor con el servidor web activo.
+- **El programa no inicia:** revisa `gpu_bar.log` en la carpeta de datos.
 
 ## Autor
 

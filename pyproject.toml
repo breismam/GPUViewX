@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gpuviewx"
+dynamic = ["version"]
+description = "Monitor de recursos (GPU, VRAM, CPU, RAM, disco y temperaturas) integrado en la barra de tareas de Windows"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Breismam Alfonso Rueda Díaz" }]
+dependencies = ["psutil>=5.9", "GPUtil>=1.4.0", "Pillow>=10.0", "pystray>=0.19", "setuptools>=68"]
+
+[project.gui-scripts]
+gpuviewx = "gpuviewx.app:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "gpuviewx.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
